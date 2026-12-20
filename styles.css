@@ -6,11 +6,6 @@ button { touch-action: manipulation; }
 
 .ps-container h2 { margin: var(--ps-space-6) 0 var(--ps-space-2); }
 
-/* Side by side, each pane's heading starts at the top (Playset's own rule for that sits in its layer, below this file). */
-@media (min-width: 960px) {
-  .ps-panes > .ps-pane > h2:first-child { margin-top: 0; }
-}
-
 .note {
   color: var(--ps-muted);
   font-size: var(--ps-text-sm);
