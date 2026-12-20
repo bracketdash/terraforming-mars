@@ -1,0 +1,11 @@
+{
+  "name": "terraforming-mars",
+  "private": true,
+  "description": "A player board for a solo game of Terraforming Mars: it keeps your resources, production and terraform rating, and does the production phase for you.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "playset": "^1.1.0"
+  }
+}
