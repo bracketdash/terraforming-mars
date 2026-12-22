@@ -158,7 +158,11 @@
 
   /* ---------- input ---------- */
   function step(holder, dir) {
-    var key = holder.dataset.key;
+    var key = holder.dataset.key, input = holder.querySelector('input');
+    if (document.activeElement === input) {           // a number still being typed counts first
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      input.blur();
+    }
     commit(M.set(state, key, get(key) + dir), [], 'step:' + key);
   }
 
