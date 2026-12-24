@@ -17,4 +17,4 @@ The menus beside each global number correct it without the bonuses (TR still ris
 
 [Playset](https://bracketdash.github.io/playset/) draws the page: its stylesheet, the About window and the light / dark / system switch. Its utils plugin saves the board with its undo history. All of it loads from jsDelivr, so the folder is just the page, `app.js` (the page's code), `tracker.js` (the rules) and `styles.css`. Open `index.html` straight from disk, or see it live.
 
-Tests: `npm install`, then `npm test`. `tests/tracker.test.js` checks the limits, raising each parameter and its bonuses, the conversions and the generations.
+Tests: `npm install`, then `npm test`. `tests/tracker.test.js` checks the limits, raising each parameter and its bonuses, the conversions and the generations. `tests/page.test.js` checks that `index.html` asks for the newest copy of each file. Run `npm run stamp` after changing one, so nobody's browser mixes the new page with an old file it had saved.
