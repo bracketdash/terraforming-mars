@@ -31,6 +31,8 @@ select { cursor: pointer; padding: 0 6px; }
   padding: 8px 12px;
 }
 
+.gen > span { white-space: nowrap; }
+.gen > .left { white-space: normal; text-align: right; }
 .gen select { margin: 0 4px; width: 60px; }
 .left { color: var(--ps-muted); font-size: var(--ps-text-sm); }
 .left.done { color: var(--ps-success); font-weight: var(--ps-weight-bold); }
@@ -222,3 +224,30 @@ select { cursor: pointer; padding: 0 6px; }
 .fields { display: flex; flex-direction: column; gap: var(--ps-space-2); }
 .fields label { align-items: center; color: var(--ps-text); display: flex; font-size: var(--ps-text-md); justify-content: space-between; }
 .fields select { width: 110px; }
+
+/* ---------- wide screens ---------- */
+
+/* Two columns: Mars over the resources, and the actions over the card effects. */
+@media (min-width: 960px) {
+  .ps-app > .ps-container.ps-panes {
+    grid-template-areas: "mars actions" "resources actions" "resources effects";
+    grid-template-rows: auto auto 1fr;
+    row-gap: var(--ps-space-6);
+  }
+  .ps-pane:nth-child(1) { grid-area: mars; }
+  .ps-pane:nth-child(2) { grid-area: resources; }
+  .ps-pane:nth-child(3) { grid-area: actions; }
+  .ps-pane:nth-child(4) { grid-area: effects; }
+  .ps-pane > h2:first-child { margin-top: 0; }
+}
+
+/* With room for three, everything is on the screen at once. */
+@media (min-width: 1360px) {
+  .ps-app > .ps-container.ps-panes {
+    column-gap: 22px;
+    grid-template-areas: "mars resources actions" "effects resources actions";
+    grid-template-columns: minmax(0, 300px) minmax(318px, 330px) minmax(0, 310px);
+    grid-template-rows: auto 1fr;
+    row-gap: var(--ps-space-5);
+  }
+}
