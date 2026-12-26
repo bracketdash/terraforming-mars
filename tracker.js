@@ -1,4 +1,4 @@
-/* Terraforming Mars solo tracker: the rules of the numbers.
+/* Terraforming Mars Helper: the rules of the numbers.
  * Every function takes a state and returns a new state (or null when the
  * move isn't allowed in a base-game solo game), plus a short log of what changed.
  */
@@ -187,6 +187,67 @@
     return result(s, ['Bought a card for ' + CARD_COST + ' MC']);
   }
 
+  /* ---------- playing a card ---------- */
+
+  function blankCard() {
+    return { cost: 0, kind: 'other', buy: false, res: blankRes(), prod: blankRes(), temp: 0, oxygen: 0, oceans: 0, tr: 0 };
+  }
+  function normalizeCard(input) {
+    var c = blankCard(), i = input || {};
+    c.cost = clampInt(i.cost || 0, 0, 99);
+    c.kind = i.kind === 'building' || i.kind === 'space' ? i.kind : 'other';
+    c.buy = i.buy === true;
+    RES.forEach(function (r) {
+      c.res[r] = clampInt(i.res ? i.res[r] || 0 : 0, -99, 99);
+      c.prod[r] = clampInt(i.prod ? i.prod[r] || 0 : 0, -20, 20);
+    });
+    ['temp', 'oxygen', 'oceans', 'tr'].forEach(function (p) { c[p] = clampInt(i[p] || 0, 0, 9); });
+    return c;
+  }
+
+  // What a card does, before paying for it. Raises give the board's bonuses.
+  function applyCard(state, card) {
+    var s = copy(state), log = [];
+    RES.forEach(function (r) {
+      s.res[r] += card.res[r]; s.prod[r] += card.prod[r];
+    });
+    s.tr += card.tr;
+    ['temp', 'oxygen', 'oceans'].forEach(function (p) {
+      for (var k = 0; k < card[p]; k++) RAISE[p](s, log);
+    });
+    return result(s, log);
+  }
+
+  // Steel pays for building cards and titanium for space cards, without giving
+  // any away unless the MegaCredits run short.
+  function payment(state, card) {
+    var metal = card.kind === 'building' ? 'steel' : card.kind === 'space' ? 'titanium' : null;
+    var each = metal === 'steel' ? state.steelValue : state.titaniumValue, buy = card.buy ? CARD_COST : 0, n = 0;
+    if (metal) {
+      n = Math.min(state.res[metal], Math.floor(card.cost / each));
+      if (card.cost - n * each + buy > state.res.mc && n * each < card.cost && n < state.res[metal]) n++;
+    }
+    return { metal: n ? metal : null, count: n, mc: Math.max(0, card.cost - n * each) + buy };
+  }
+
+  // Pay for a card and take what it gives, or say what's in the way.
+  function playCard(state, card) {
+    if (state.ended) return { problem: 'The game is over.' };
+    var pay = payment(state, card);
+    if (pay.mc > state.res.mc) return { problem: 'You need ' + (pay.mc - state.res.mc) + ' more MC to play it.', pay: pay };
+    var paid = copy(state);
+    paid.res.mc -= pay.mc;
+    if (pay.metal) paid.res[pay.metal] -= pay.count;
+    var r = applyCard(paid, card);
+    for (var i = 0; i < RES.length; i++) {
+      var k = RES[i], name = k === 'mc' ? 'MC' : NAMES[k].toLowerCase();
+      if (r.state.res[k] < 0) return { problem: 'You don’t have enough ' + name + ' to give up.', pay: pay };
+      if (r.state.prod[k] < (k === 'mc' ? LIMITS.mcProd : LIMITS.prod)[0]) return { problem: 'You don’t have enough ' + name + ' production to give up.', pay: pay };
+    }
+    var cost = (pay.metal ? pay.count + ' ' + pay.metal + ' and ' : '') + pay.mc + ' MC';
+    return { state: normalize(r.state), log: ['Played a card for ' + cost].concat(r.log), pay: pay };
+  }
+
   function income(s) { return s.prod.mc + s.tr; }
 
   // Energy turns into heat, then everything produces. After the last
@@ -234,7 +295,7 @@
     LAST_GEN: LAST_GEN, START_TR: START_TR, HEAT_FOR_TEMP: HEAT_FOR_TEMP, CARD_COST: CARD_COST,
     newGame: newGame, normalize: normalize, set: set, trFloor: trFloor, stepsLeft: stepsLeft, terraformed: terraformed,
     raise: raise, maxed: maxed, greenery: greenery, heatToTemp: heatToTemp, project: project, canProject: canProject,
-    buyCard: buyCard, production: production, income: income, outcome: outcome, fmtTemp: fmtTemp
+    buyCard: buyCard, blankCard: blankCard, normalizeCard: normalizeCard, applyCard: applyCard, payment: payment, playCard: playCard, production: production, income: income, outcome: outcome, fmtTemp: fmtTemp
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Mars = api;
 })(this);

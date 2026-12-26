@@ -178,4 +178,24 @@ for (var gen = 0; gen < 30 && !st.ended; gen++) {
 check('a long game ends', st.ended && st.gen <= 14, st.gen);
 check('state stays normal', JSON.stringify(M.normalize(st)) === JSON.stringify(st));
 
+// ---- playing a card
+function card(over) { return M.normalizeCard(Object.assign({ cost: 10 }, over)); }
+r = M.playCard(withRes({}, { mc: 20 }, { energy: 1 }), card({ prod: { energy: -1, mc: 3 }, res: { plants: 2 }, tr: 1 }));
+eq('card pays and gives', [r.state.res.mc, r.state.res.plants, r.state.prod.mc, r.state.prod.energy, r.state.tr], [10, 2, 3, 0, 15]);
+eq('card with buying', M.playCard(withRes({}, { mc: 13 }), card({ buy: true })).state.res.mc, 0);
+eq('too dear', M.playCard(withRes({}, { mc: 7 }), card()).problem, 'You need 3 more MC to play it.');
+check('production it takes must be there', /energy production/.test(M.playCard(withRes({}, { mc: 20 }), card({ prod: { energy: -1 } })).problem));
+check('resources it takes must be there', /plants/.test(M.playCard(withRes({}, { mc: 20 }), card({ res: { plants: -1 } })).problem));
+check('MC production can go to -5', !!M.playCard(withRes({}, { mc: 20 }), card({ prod: { mc: -5 } })).state);
+check('but not -6', !M.playCard(withRes({}, { mc: 20 }), card({ prod: { mc: -6 } })).state);
+r = M.playCard(withRes({ temp: -26 }, { mc: 20 }), card({ temp: 1, oceans: 2 }));
+eq('card raises give bonuses', [r.state.temp, r.state.prod.heat, r.state.oceans, r.state.tr], [-24, 1, 2, 14 + 3 + 2]);
+eq('raising a full number does nothing', M.playCard(withRes({ oceans: 9 }, { mc: 20 }), card({ oceans: 1 })).state.tr, 23);
+eq('steel pays, none given away', M.payment(withRes({}, { mc: 20, steel: 9 }), card({ cost: 9, kind: 'building' })), { metal: 'steel', count: 4, mc: 1 });
+eq('unless money is short', M.payment(withRes({}, { mc: 0, steel: 9 }), card({ cost: 9, kind: 'building' })), { metal: 'steel', count: 5, mc: 0 });
+eq('titanium only for space', M.payment(withRes({}, { mc: 20, titanium: 9 }), card({ cost: 9 })), { metal: null, count: 0, mc: 9 });
+eq('titanium', M.payment(withRes({}, { mc: 20, titanium: 2 }), card({ cost: 9, kind: 'space' })), { metal: 'titanium', count: 2, mc: 3 });
+check('no cards after the end', !M.playCard(withRes({ ended: true }, { mc: 50 }), card()).state);
+eq('a saved card is cleaned up', M.normalizeCard({ cost: 'x', kind: 'odd', temp: 99, prod: { heat: -99 } }).prod.heat, -20);
+
 done();

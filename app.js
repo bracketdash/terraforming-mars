@@ -1,11 +1,13 @@
-/* Terraforming Mars Tracker: the page. The rules live in tracker.js. */
+/* Terraforming Mars Helper: the page. The rules live in tracker.js, the advice in advice.js. */
 (function () {
   'use strict';
-  var M = window.Mars;
-  var KEY = 'tm-tracker/v1';
+  var M = window.Mars, A = window.MarsAdvice;
+  var KEY = 'terraforming-mars';
   var MAX_HISTORY = 200;
 
   var state = M.newGame();
+  var card = M.blankCard();     // the one being checked
+  var view = 'board';
   var history = Playset.store.history(MAX_HISTORY);
   var message = { lines: [], tone: '' };
   var lastKey = null, lastTime = 0;
@@ -17,10 +19,12 @@
     try {
       state = M.normalize(saved.state);
       history = Playset.store.history(MAX_HISTORY, saved.history, M.normalize);
+      card = M.normalizeCard(saved.card);
+      view = saved.view === 'card' ? 'card' : 'board';
     } catch (e) { /* start fresh */ }
   }
   function save() {
-    Playset.store.write(KEY, { state: state, history: history.list }); // private mode: carry on
+    Playset.store.write(KEY, { state: state, history: history.list, card: card, view: view }); // private mode: carry on
   }
 
   // Every change goes through here so Undo can take it back. Quick repeats of
@@ -55,9 +59,10 @@
   var MINUS = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>';
   var PLUS = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M8 3v10" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>';
   function stepper(holder, key, label) {
+    holder.classList.add('stepper');
     holder.innerHTML =
       '<button type="button" class="step" data-step="-1" aria-label="Less ' + label + '">' + MINUS + '</button>' +
-      '<input type="number" inputmode="numeric" id="' + key.replace('.', '-') + '" data-key="' + key + '" aria-label="' + label + '">' +
+      '<input type="number" inputmode="numeric" id="' + key.replace(/\./g, '-') + '" data-key="' + key + '" aria-label="' + label + '">' +
       '<button type="button" class="step" data-step="1" aria-label="More ' + label + '">' + PLUS + '</button>';
     holder.dataset.key = key;
   }
@@ -93,19 +98,108 @@
     });
   }
 
+  // What a card gives has the same rows as the board, so the two are easy to compare.
+  function buildCard() {
+    stepper($('#card-cost'), 'card.cost', 'cost of the card');
+    var gives = $('#gives');
+    M.RES.forEach(function (r) {
+      var name = document.createElement('span');
+      name.className = 'name ' + r; name.textContent = M.NAMES[r];
+      var now = document.createElement('span'), prod = document.createElement('span');
+      stepper(now, 'card.res.' + r, M.NAMES[r] + ' from the card');
+      stepper(prod, 'card.prod.' + r, M.NAMES[r] + ' production from the card');
+      prod.classList.add('prod');
+      gives.append(name, now, prod);
+    });
+    [['temp', 'Temperature steps'], ['oxygen', 'Oxygen steps'], ['oceans', 'Oceans'], ['tr', 'Terraform rating']].forEach(function (p) {
+      var row = document.createElement('div'), name = document.createElement('span'), st = document.createElement('span');
+      row.className = 'field'; name.textContent = p[1];
+      stepper(st, 'card.' + p[0], p[1] + ' from the card');
+      row.append(name, st);
+      $('#raises').appendChild(row);
+    });
+  }
+
   /* ---------- showing the state ---------- */
   function get(key) {
-    var p = key.split('.');
-    return p.length === 2 ? state[p[0]][p[1]] : state[key];
+    var p = key.split('.'), from = p[0] === 'card' ? card : state;
+    if (from === card) p.shift();
+    return p.length === 2 ? from[p[0]][p[1]] : from[p[0]];
   }
   function limits(key) {
+    if (key === 'card.cost') return [0, 99];
+    if (key.indexOf('card.res.') === 0) return [-99, 99];
+    if (key.indexOf('card.prod.') === 0) return [-20, 20];
+    if (key.indexOf('card.') === 0) return [0, 9];
     if (key === 'tr') return [Math.max(M.LIMITS.tr[0], M.trFloor(state)), M.LIMITS.tr[1]];
     if (key === 'prod.mc') return M.LIMITS.mcProd;
     if (key.indexOf('prod.') === 0) return M.LIMITS.prod;
     return M.LIMITS.stock;
   }
 
+  var DO = { greeneryPlants: 'use your plants', heat: 'use your heat', powerPlant: 'build a power plant',
+    asteroid: 'buy an asteroid', aquifer: 'buy an aquifer', greenery: 'buy a greenery', production: 'save your money' };
+
+  function renderAdvice() {
+    var f = A.forecast(state), focus = A.focus(state), done = M.terraformed(state), out = M.outcome(state);
+    var bestId = null;
+    if (state.ended || done) {
+      $('#pace').textContent = out && !out.won ? 'Out of time' : 'Mars is done';
+      $('#need').textContent = '';
+      $('#focus').textContent = state.ended ? 'The game is over.' : 'You’ve won.';
+      $('#why').textContent = state.ended ? 'Any last plants can still become greeneries, for points.' : 'Production phase ends the game. Greeneries and cities still score.';
+      $('#next').textContent = '';
+    } else {
+      $('#pace').textContent = f.short ? f.short + ' step' + (f.short === 1 ? '' : 's') + ' short' : 'Done in generation ' + f.gen;
+      $('#need').textContent = !f.short ? 'You’re on pace to win.'
+        : state.gen === M.LAST_GEN ? 'Needs about ' + f.need + ' MC more.'
+        : 'Needs about ' + f.need + ' MC more a generation.';
+      $('#focus').textContent = focus.title + '.';
+      $('#why').textContent = focus.why;
+      $('#next').textContent = 'No better card? Then ' + DO[f.next] + '.';
+      bestId = f.next;
+    }
+    document.querySelectorAll('.act, .production').forEach(function (b) {
+      var id = b.dataset.act === 'project' ? b.dataset.id : b.dataset.act === 'greenery' ? 'greeneryPlants' : b.dataset.act;
+      b.classList.toggle('best', id === bestId);
+    });
+  }
+
+  // How the card changes the ending: "You'd finish in generation 12, not 14."
+  function pace(short, gen) { return short ? short + ' step' + (short === 1 ? '' : 's') + ' short' : 'in generation ' + gen; }
+
+  function renderCard() {
+    $('#card-kind').value = card.kind;
+    $('#card-buy').checked = card.buy;
+    var blank = JSON.stringify(card) === JSON.stringify(M.blankCard());
+    var j = A.judge(state, card), worth = Math.max(0, j.worth);
+    $('#clear-card').disabled = blank;
+    $('#play-card').disabled = blank || !!j.problem;
+    $('#verdict').dataset.verdict = blank || state.ended ? '' : j.verdict;
+    if (blank || state.ended) {
+      $('#worth').textContent = state.ended ? 'The game is over' : 'Is it worth it?';
+      $('#effect').textContent = state.ended ? '' : 'Put in what the card costs and what it gives you.';
+      return;
+    }
+    $('#worth').textContent = (j.verdict === 'good' ? 'Worth it' : j.verdict === 'even' ? 'About even' : 'Not worth it') +
+      ': about ' + worth + ' MC for ' + j.price + ' MC';
+    var text = j.problem;
+    if (!text) {
+      var was = pace(j.short[0], j.gen[0]), now = pace(j.short[1], j.gen[1]);
+      text = (j.pay.metal ? 'Pay ' + j.pay.count + ' ' + j.pay.metal + ' and ' + j.pay.mc + ' MC. ' : '') +
+        'You’d ' + (j.short[1] ? 'end ' : 'finish ') + now + (was === now ? ', the same as without it.' : ', not ' + (j.short[0] && j.short[1] ? j.short[0] : !j.short[0] && !j.short[1] ? j.gen[0] : was) + '.');
+    }
+    $('#effect').textContent = text;
+  }
+
+  function renderView() {
+    document.querySelectorAll('[data-view]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === view)); });
+    document.querySelectorAll('[data-for]').forEach(function (p) { p.hidden = p.dataset.for !== view; });
+    document.querySelector('.ps-panes').dataset.showing = view;
+  }
+
   function render() {
+    renderView(); renderAdvice(); renderCard();
     document.querySelectorAll('select[data-key]').forEach(function (sel) { sel.value = String(get(sel.dataset.key)); });
     document.querySelectorAll('.stepper').forEach(function (st) {
       var key = st.dataset.key, v = get(key), lim = limits(key);
@@ -157,12 +251,20 @@
   }
 
   /* ---------- input ---------- */
+  // The card is only a draft, so changing it isn't something to undo.
+  function setCard(key, value) {
+    var p = key.split('.').slice(1), c = JSON.parse(JSON.stringify(card));
+    if (p.length === 2) c[p[0]][p[1]] = value; else c[p[0]] = value;
+    card = M.normalizeCard(c);
+    save(); render();
+  }
   function step(holder, dir) {
     var key = holder.dataset.key, input = holder.querySelector('input');
     if (document.activeElement === input) {           // a number still being typed counts first
       input.dispatchEvent(new Event('change', { bubbles: true }));
       input.blur();
     }
+    if (key.indexOf('card.') === 0) return setCard(key, get(key) + dir);
     commit(M.set(state, key, get(key) + dir), [], 'step:' + key);
   }
 
@@ -195,6 +297,7 @@
       return;
     }
     var r;
+    if (b.dataset.view) { view = b.dataset.view; save(); render(); return; }
     if (b.dataset.raise) {
       r = M.raise(state, b.dataset.raise);
       return r && commit(r.state, r.log);
@@ -205,6 +308,16 @@
       case 'project': r = M.project(state, b.dataset.id); break;
       case 'card': r = M.buyCard(state); break;
       case 'production': r = M.production(state); break;
+      case 'clearCard':
+        card = M.blankCard(); save(); render();
+        return;
+      case 'playCard':
+        r = M.playCard(state, card);
+        if (!r.state) return;
+        card = M.blankCard(); view = 'board';
+        commit(r.state, r.log);
+        document.querySelector('[data-view="board"]').focus({ preventScroll: true });   // Play it has gone
+        return;
       case 'undo':
         if (!history.canUndo()) return;
         state = history.undo(); lastKey = null;
@@ -220,8 +333,11 @@
 
   document.addEventListener('change', function (e) {
     var el = e.target;
+    if (el.id === 'card-kind') return setCard('card.kind', el.value);
+    if (el.id === 'card-buy') return setCard('card.buy', el.checked);
     if (!el.dataset || !el.dataset.key) return;
     if (el.value === '' || isNaN(Number(el.value))) { render(); return; }
+    if (el.dataset.key.indexOf('card.') === 0) { setCard(el.dataset.key, Number(el.value)); el.value = get(el.dataset.key); return; }
     var next = M.set(state, el.dataset.key, Number(el.value));
     if (JSON.stringify(next) === JSON.stringify(state)) { render(); if (el.tagName === 'INPUT') el.value = get(el.dataset.key); return; }
     var lines = [];
@@ -241,10 +357,12 @@
 
   load();
   build();
+  buildCard();
   render();
   window.MarsApp = {
     get state() { return state; },
     get history() { return history; },
+    get card() { return card; },
     render: render
   };
 })();

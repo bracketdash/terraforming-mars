@@ -1,4 +1,4 @@
-/* Terraforming Mars Tracker: only what's particular to this app.
+/* Terraforming Mars Helper: only what's particular to this app.
    The frame and colors come from Playset (playset.css). */
 
 [hidden] { display: none !important; }
@@ -225,19 +225,68 @@ select { cursor: pointer; padding: 0 6px; }
 .fields label { align-items: center; color: var(--ps-text); display: flex; font-size: var(--ps-text-md); justify-content: space-between; }
 .fields select { width: 110px; }
 
+.field { align-items: center; color: var(--ps-text); display: flex; font-size: var(--ps-text-md); justify-content: space-between; }
+
+/* ---------- advice ---------- */
+
+.advice { margin: var(--ps-space-3) 0 0; padding: 12px 14px; }
+.advice p { font-size: var(--ps-text-md); line-height: 1.35; margin: 0; }
+.advice .ps-label { font-size: var(--ps-text-xs); }
+.advice .ps-answer { font-size: var(--ps-text-xl); }
+.advice .focus { margin: 6px 0; min-height: 4.05em; }  /* three lines, so Mars stays put under it */
+.advice #need, .advice #next { min-height: 1.35em; }
+
+/* What to do if no card is better. */
+.act.best, .production.best { outline: 3px solid var(--ps-warning, #c98a1b); outline-offset: 1px; }
+
+/* ---------- checking a card ---------- */
+
+.tabs .ps-segmented { margin-top: var(--ps-space-5); }
+
+.verdict {
+  background: var(--ps-surface-2);
+  border: 1px solid var(--ps-line);
+  border-radius: var(--ps-radius-lg);
+  margin-top: var(--ps-space-4);
+  padding: 12px 14px;
+}
+
+.verdict[data-verdict="good"] { background: var(--ps-success-soft); }
+.verdict[data-verdict="poor"] { background: var(--ps-danger-soft); }
+.verdict .ps-answer { font-size: 16px; }
+.verdict #effect { color: var(--ps-text); font-size: var(--ps-text-md); line-height: 1.4; margin: 0; min-height: 4.2em; }
+.verdict__buttons { display: flex; gap: 6px; margin-top: var(--ps-space-2); }
+.verdict__buttons button { height: var(--ps-control-h-sm); }
+#play-card { flex: 1; }
+
+#raises { margin-top: var(--ps-space-2); }
+
+/* On a phone the answer stays in sight while you fill in the card. */
+@media (max-width: 959px) {
+  .verdict { bottom: 8px; box-shadow: var(--ps-shadow-md, 0 4px 14px rgb(0 0 0 / 20%)); position: sticky; z-index: 2; }
+}
+
 /* ---------- wide screens ---------- */
 
-/* Two columns: Mars over the resources, and the actions over the card effects. */
+/* Two columns: Mars, the resources and the card effects, with the actions beside them. */
 @media (min-width: 960px) {
   .ps-app > .ps-container.ps-panes {
-    grid-template-areas: "mars actions" "resources actions" "resources effects";
-    grid-template-rows: auto auto 1fr;
-    row-gap: var(--ps-space-6);
+    grid-template-areas: "mars tabs" "mars actions" "resources actions" "effects actions";
+    grid-template-rows: auto auto auto 1fr;
+    row-gap: var(--ps-space-4);
   }
-  .ps-pane:nth-child(1) { grid-area: mars; }
-  .ps-pane:nth-child(2) { grid-area: resources; }
-  .ps-pane:nth-child(3) { grid-area: actions; }
-  .ps-pane:nth-child(4) { grid-area: effects; }
+  .ps-app > .ps-container.ps-panes[data-showing="card"] {
+    grid-template-areas: "mars tabs" "mars cost" "mars gives" "mars verdict";
+  }
+  .mars-pane { grid-area: mars; }
+  .tabs { grid-area: tabs; }
+  .resources-pane { grid-area: resources; }
+  .actions-pane { grid-area: actions; }
+  .effects-pane { grid-area: effects; }
+  .cost-pane { grid-area: cost; }
+  .gives-pane { grid-area: gives; }
+  .verdict-pane { grid-area: verdict; }
+  .tabs .ps-segmented { margin-top: 0; }
   .ps-pane > h2:first-child { margin-top: 0; }
 }
 
@@ -245,9 +294,11 @@ select { cursor: pointer; padding: 0 6px; }
 @media (min-width: 1360px) {
   .ps-app > .ps-container.ps-panes {
     column-gap: 22px;
-    grid-template-areas: "mars resources actions" "effects resources actions";
+    grid-template-areas: "mars tabs tabs" "mars resources actions" "mars effects actions";
     grid-template-columns: minmax(0, 300px) minmax(318px, 330px) minmax(0, 310px);
-    grid-template-rows: auto 1fr;
-    row-gap: var(--ps-space-5);
+    grid-template-rows: auto auto 1fr;
+  }
+  .ps-app > .ps-container.ps-panes[data-showing="card"] {
+    grid-template-areas: "mars tabs tabs" "mars gives cost" "mars gives verdict";
   }
 }
