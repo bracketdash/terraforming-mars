@@ -198,12 +198,12 @@ select { cursor: pointer; padding: 0 6px; }
   font-size: var(--ps-text-md);
   line-height: 1.4;
   margin: var(--ps-space-4) 0 0;
-  min-height: 1.4em;
+  min-height: 2.8em; /* room for two lines, so Undo stays put */
   text-align: center;
 }
 
 .message span { display: block; }
-.message:empty { display: none; }
+
 
 .message .outcome {
   border-radius: var(--ps-radius-lg);
